@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="ky">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Админ Панель - ELITA</title>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #f0f2f5; padding: 20px; color: #333; }
+        .container { max-width: 1000px; margin: 0 auto; }
+        .section-box { background: white; padding: 25px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); margin-bottom: 30px; border-top: 5px solid #b28860; }
+        h1, h2 { text-align: center; color: #4b3b2f; }
+        
+        /* Тамак кошуу формасы */
+        .form-group { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-bottom: 20px; }
+        input, select { padding: 12px; border: 1px solid #ddd; border-radius: 8px; width: 180px; outline: none; }
+        .btn-add { background: #b28860; color: white; border: none; padding: 12px 25px; cursor: pointer; border-radius: 8px; font-weight: bold; }
+
+        /* Таблица */
+        .menu-table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        .menu-table th, .menu-table td { padding: 12px; border-bottom: 1px solid #eee; text-align: left; }
+        
+        /* Стоп-лист баскычтары */
+        .status-btn { padding: 8px 15px; border-radius: 20px; border: none; cursor: pointer; font-weight: bold; font-size: 12px; transition: 0.3s; }
+        .active-status { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; } 
+        .stop-status { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+        
+        /* Столдор */
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 20px; }
+        .table-card { padding: 20px; border-radius: 12px; text-align: center; color: white; font-weight: bold; }
+        .status-free { background: #2ecc71; }
+        .status-occupied { background: #e74c3c; }
+        .admin-btn { background: white; color: #333; border: none; padding: 10px; border-radius: 8px; cursor: pointer; font-weight: bold; width: 100%; margin-top: 10px; }
+        .btn-delete { background: #ff4757; color: white; border: none; padding: 8px; border-radius: 6px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+<script>
+    // ПАРОЛЬ МЕНЕН КОРГОО (Пароль: 2026)
+    const pass = prompt("Администратор паролун жазыңыз:");
+    if (pass !== "2026") {
+        alert("Пароль ката! Кирүүгө уруксат жок.");
+        window.location.href = "index.html"; 
+    }
+</script>
+
+<div class="container">
+    <h1>⚜️ ELITA БАШКАРУУ ПАНЕЛИ ⚜️</h1>
+
+    <div class="section-box">
+        <h2>🆕 Жаңы тамак кошуу</h2>
+        <div class="form-group">
+            <input type="text" id="dish-name" placeholder="Тамактын аты">
+            <input type="number" id="dish-price" placeholder="Баасы">
+            <input type="text" id="dish-img" placeholder="Сүрөт шилтемеси (URL)">
+            <select id="dish-cat">
+                <option value="Все">Все</option>
+                <option value="Вторые">Вторые</option>
+                <option value="Супы">Супы</option>
+                <option value="Завтрак">Завтрак</option>
+                <option value="Гарниры">Гарниры</option>
+                <option value="Шашлык">Шашлык</option>
+                <option value="Напитки">Напитки</option>
+            </select>
+            <button class="btn-add" onclick="addNewDish()">КОШУУ</button>
+        </div>
+    </div>
+
+    <div class="section-box">
+        <h2>📜 Менюну башкаруу (Стоп-Лист)</h2>
+        <table class="menu-table">
+            <thead>
+                <tr>
+                    <th>Сүрөт</th>
+                    <th>Аты</th>
+                    <th>Абалы (Стоп-лист)</th>
+                    <th>Баасы</th>
+                    <th>Өчүрүү</th>
+                </tr>
+            </thead>
+            <tbody id="admin-menu-list">
+                </tbody>
+        </table>
+    </div>
+
+    <div class="section-box">
+        <h2>🪑 Столдордун абалы</h2>
+        <div id="admin-tables-grid" class="grid"></div>
+    </div>
+</div>
+
+<script>
+    // Firebase Конфигурациясы
+    const firebaseConfig = {
+        apiKey: "AIzaSyChggO6B7ZKn4r0qciBDTA2uWY0WCZmR8M",
+        authDomain: "myrestaurant-3b3e9.firebaseapp.com",
+        databaseURL: "https://myrestaurant-3b3e9-default-rtdb.europe-west1.firebasedatabase.app",
+        projectId: "myrestaurant-3b3e9",
+        storageBucket: "myrestaurant-3b3e9.appspot.com",
+        messagingSenderId: "499416001918",
+        appId: "1:499416001918:web:be0c19a4333dc4a4b5172f"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    // ТАМАК КОШУУ
+    function addNewDish() {
+        const name = document.getElementById('dish-name').value;
+        const price = document.getElementById('dish-price').value;
+        const img = document.getElementById('dish-img').value;
+        const cat = document.getElementById('dish-cat').value;
+
+        if (name && price) {
+            db.ref('menu').push({
+                name: name,
+                price: parseInt(price),
+                image: img || 'https://via.placeholder.com/150',
+                category: cat,
+                available: true // Кошулганда активдүү болот
+            });
+            document.getElementById('dish-name').value = "";
+            document.getElementById('dish-price').value = "";
+            document.getElementById('dish-img').value = "";
+            alert("Тамак кошулду!");
+        } else {
+            alert("Атын жана баасын толтуруңуз!");
+        }
+    }
+
+    // МЕНЮНУ ЖАНА СТОП-ЛИСТТИ БАШКАРУУ
+    db.ref('menu').on('value', (snapshot) => {
+        const data = snapshot.val();
+        const tbody = document.getElementById('admin-menu-list');
+        tbody.innerHTML = "";
+
+        for (let key in data) {
+            const item = data[key];
+            const isAvailable = item.available !== false;
+
+            tbody.innerHTML += `
+                <tr>
+                    <td><img src="${item.image}" width="40" style="border-radius:5px;"></td>
+                    <td><b>${item.name}</b><br><small>${item.category}</small></td>
+                    <td>
+                        <button class="status-btn ${isAvailable ? 'active-status' : 'stop-status'}" 
+                                onclick="toggleAvailability('${key}', ${isAvailable})">
+                            ${isAvailable ? '✅ САТУУДА' : '🚫 ТОКТОТУЛДУ'}
+                        </button>
+                    </td>
+                    <td>${item.price} сом</td>
+                    <td><button class="btn-delete" onclick="deleteDish('${key}')">❌</button></td>
+                </tr>
+            `;
+        }
+    });
+
+    // СТОП-ЛИСТКЕ КОШУУ/АЛУУ
+    window.toggleAvailability = function(id, currentStatus) {
+        db.ref('menu/' + id).update({
+            available: !currentStatus
+        });
+    };
+
+    window.deleteDish = function(id) {
+        if (confirm("Бул тамакты биротоло өчүрөсүзбү?")) {
+            db.ref('menu/' + id).remove();
+        }
+    };
+
+    // СТОЛДОРДУ БАШКАРУУ
+    db.ref('tables').on('value', (snapshot) => {
+        const data = snapshot.val() || {};
+        const grid = document.getElementById('admin-tables-grid');
+        grid.innerHTML = "";
+
+        for (let i = 1; i <= 8; i++) {
+            const id = 'table-' + i;
+            const info = data[id] || { status: 'free' };
+            const isOccupied = info.status === 'occupied';
+            
+            grid.innerHTML += `
+                <div class="table-card ${isOccupied ? 'status-occupied' : 'status-free'}">
+                    <h3>Стол №${i}</h3>
+                    <p>${isOccupied ? '👤 ' + info.guest : '✅ БОШ'}</p>
+                    <button class="admin-btn" onclick="manageTable('${id}', '${info.status}')">
+                        ${isOccupied ? 'Бошотуу' : 'Занят кылуу'}
+                    </button>
+                </div>
+            `;
+        }
+    });
+
+    window.manageTable = function(id, status) {
+        if (status === 'occupied') {
+            if (confirm("Столду бошотосузбу?")) {
+                db.ref('tables/' + id).set({ status: 'free', guest: '' });
+            }
+        } else {
+            const name = prompt("Коноктун аты:");
+            if (name) {
+                db.ref('tables/' + id).set({ status: 'occupied', guest: name });
+            }
+        }
+    };
+</script>
+</body>
+</html>
